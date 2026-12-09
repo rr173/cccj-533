@@ -2370,3 +2370,54 @@ if __name__ == '__main__':
         main(sys.argv)
     except Error as e:
         print(e, file=sys.stderr)
+
+
+# ---------------------------------------------------------------------------
+# APNG acceptance entry point (added for the animated-PNG acceptance flow).
+#
+# The full implementation lives in ``apng_accept.py`` (same directory).  It is
+# imported lazily so that ordinary ``import png`` and the original static-PNG
+# reader keep their exact behaviour and no extra dependency is required.
+# ---------------------------------------------------------------------------
+
+def _apng_accept_module():
+    try:
+        import apng_accept as _apng
+    except ImportError:  # pragma: no cover - when png.py is loaded by path
+        import os as _os
+        import sys as _sys
+        _here = _os.path.dirname(_os.path.abspath(__file__))
+        if _here not in _sys.path:
+            _sys.path.insert(0, _here)
+        import apng_accept as _apng
+    return _apng
+
+
+def accept_apng(reference, candidate, **kwargs):
+    """Accept two APNG binary streams (reference and candidate).
+
+    Thin re-export of :func:`apng_accept.accept_apng`; see that module for
+    the full contract (strict validation, disk-backed acceptance package,
+    exact union timeline and first-difference reporting).
+    """
+    return _apng_accept_module().accept_apng(reference, candidate, **kwargs)
+
+
+# Short alias matching the "acceptance entry" wording.
+accept = accept_apng
+
+
+def run_apng_acceptance(reference, candidate, **kwargs):
+    """Non-raising variant returning an ``AcceptanceOutcome``."""
+    return _apng_accept_module().run_acceptance(reference, candidate, **kwargs)
+
+
+def load_apng_package(root):
+    """Reload a previously written APNG acceptance package from disk."""
+    return _apng_accept_module().load_package(root)
+
+
+def apng_acceptance_error():
+    """Return the :class:`apng_accept.ApngAcceptanceError` exception type."""
+    return _apng_accept_module().ApngAcceptanceError
+

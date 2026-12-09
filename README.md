@@ -26,6 +26,69 @@ If HTML is no good then you could try the ReST sources
 in the `man/` directory.
 
 
+## APNG ACCEPTANCE (reference vs candidate)
+
+`code/apng_accept.py` adds a strict acceptance entry for two multi-frame
+APNG streams (PNG Third Edition APNG semantics).  The original static
+PNG reader (`png.Reader` / `png.from_array`, ...) is unchanged.
+
+The entry accepts binary file-like streams (short reads are handled and
+streams are never seeked or re-read), `bytes`, or paths:
+
+    import png
+    pkg = png.accept_apng(reference_stream, candidate_stream)
+
+    pkg.has_difference            # bool
+    pkg.first_difference_at        # fractions.Fraction, exact seconds
+    pkg.first_difference_time      # float seconds
+    pkg.default_image("reference")  # RGBAImage (the standalone cover)
+    for iv, ref_rgba, cand_rgba in pkg.iter_playback():
+        # iv.start / iv.end are Fraction; the buffers are full-canvas
+        # W*H*4 RGBA8 pictures for that union-timeline interval.
+        ...
+
+The returned `AcceptancePackage` is disk-backed (`pkg.root`, with
+`manifest.json`, `<side>/default.rgba8` + `default.png`, and
+`<side>/frames/NNNN.rgba8` for every rendered frame), so it remains
+usable after the upload streams are closed; `AcceptancePackage.load(path)`
+reloads it in a fresh process.
+
+Timeline rules: each version plays one round from t=0 using the declared
+`delay_num/delay_den` fraction (denominator 0 means 100).  Intervals are
+the union of positive-duration switch moments of both versions, including
+consecutive identical frames; `[start, end)` with the start belonging to
+this interval and the end to the next.  Zero-duration frames still apply
+their composite/disposal rules.  A side that finishes first is marked
+without picture for the remaining intervals and counts as a difference.
+SOURCE/OVER blending and dispose NONE/BACKGROUND/PREVIOUS follow the PNG
+Third Edition; colours are composited on linear sample values and every
+blended component is quantised to the nearest 8-bit value, halves up.
+Comparison is exact on canvas samples; RGB differences of pixels that are
+fully transparent on both sides are ignored.
+
+Either side failing any strict check (truncated chunks/streams, CRC
+errors, APNG chunk/sequence misordering, acTL/fcTL frame-count or
+rectangle mismatch, bad compressed streams or pixel lengths, missing IEND
+or bytes after IEND, unsupported interlace/pixel form) raises
+`png.apng_accept.ApngAcceptanceError` whose `.failures` list carries
+`SideFailure(side, code, reason)` for **both** sides (both inputs are
+always validated to their end).  No package is delivered on failure and
+the same process can immediately accept another file.  The non-raising
+`png.run_apng_acceptance(...)` returns an `AcceptanceOutcome(ok,
+package, failures)`.
+
+Command line:
+
+    python3 code/apng_accept.py ref.apng cand.apng --out package_dir --json
+    code/apngaccept ref.apng cand.apng [--out DIR]
+
+`code/apng_bench.py` generates the 256-frame / 384x384 workload described
+for the memory gate and checks peak RSS while playing the whole package:
+
+    python3 code/apng_bench.py gen --ref r.apng --cand c.apng
+    python3 code/apng_bench.py check --ref r.apng --cand c.apng --out pkg
+
+
 ## INSTALLATION
 
 PyPNG is pure Python and has no dependencies.

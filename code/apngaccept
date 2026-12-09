@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+"""Command line entry for the PyPNG APNG acceptance flow.
+
+Usage:
+    apngaccept REFERENCE.apng CANDIDATE.apng [--out DIR] [--json]
+
+Exit codes: 0 acceptance package delivered; 2 input validation failure;
+3 usage/environment error.
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from apng_accept import main  # noqa: E402
+
+if __name__ == "__main__":
+    raise SystemExit(main())
