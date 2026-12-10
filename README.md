@@ -89,6 +89,64 @@ for the memory gate and checks peak RSS while playing the whole package:
     python3 code/apng_bench.py check --ref r.apng --cand c.apng --out pkg
 
 
+## APNG PUBLISHING (static RGBA8 uploads -> cover-bearing APNG)
+
+`code/apng_publish.py` is the production counterpart to the acceptance
+reader.  It consumes separate non-interlaced RGBA8 static PNG uploads (the
+kind PyPNG writes), accepts short-reading/non-seekable binary streams, and
+writes one atomic APNG whose standalone IDAT image is the cover.  The cover
+has no `fcTL` and therefore is shown by old PNG readers but does not occupy
+animation time; playback starts from a transparent canvas and follows the
+submitted frame order.
+
+    import sys
+    sys.path.insert(0, "code")
+    import apng_publish as ap
+    from fractions import Fraction
+
+    result = ap.publish_apng(
+        "film.apng",
+        cover_stream,                      # binary stream / bytes / path
+        [
+            (frame_stream_0, Fraction(1, 10)),
+            (frame_stream_1, Fraction(1, 20)),
+            # FrameSpec(...), mappings and parallel delays=... are also accepted.
+        ],
+        loops=0,                           # APNG num_plays; 0 = infinite
+    )
+
+`delay` may be a `Fraction`, a positive decimal string/number, or an
+APNG-style `(delay_num, delay_den)` pair.  Exact reduced fractions are
+encoded into the uint16 `fcTL` fields; consecutive identical frames still
+receive their own `fcTL` and delay.  The decoder reverses all PNG filters and
+validates CRCs, chunk framing/order, zlib termination, decoded scanline
+length/count and filter bytes.
+
+Publication is atomic: the APNG is first written to a temporary file in the
+destination directory and renamed only after all cover/frame inputs and the
+IEND chunk are valid.  A corrupt upload leaves an existing destination
+byte-for-byte unchanged; for a first publication the destination path is
+never created.  `ApngPublishError` carries `target` (`cover` or one-based
+`frame_number`) and stable `code` values such as `crc`, `truncated`,
+`idat_order`, `compressed_stream`, `pixel_data`, `filter`, `missing_iend`
+and `trailing_bytes`.  The module keeps no per-call global state, so the
+same process can publish a valid file after a failed call.
+
+The writer is lossless and compact: it compares each target with the actual
+APNG canvas at that frame boundary, emits the changed pixel rectangle, and
+uses `DISPOSE_PREVIOUS` for small moving patches over a persistent keyframe.
+For the specified 512x512, three-scene, 123-frame random 32x32-corner workload
+this keeps the complete file below 4.5 MiB while every rendered RGBA8 frame
+and exact delay matches its input.
+
+Command line:
+
+    python3 code/apng_publish.py film.apng cover.png frame_0.png frame_1.png \
+        --delays 1/10,1/20 --loops 0 --json
+    code/apngpublish film.apng cover.png --spec frame_0.png:1/10 \
+        --spec frame_1.png:1/20
+
+
 ## INSTALLATION
 
 PyPNG is pure Python and has no dependencies.

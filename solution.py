@@ -17,10 +17,33 @@ from atlas_restore import (  # noqa: E402
     main,
     restore_atlas,
 )
+from apng_publish import (  # noqa: E402
+    ApngPublishError,
+    ApngPublisher,
+    FrameSpec,
+    PublishError,
+    PublishResult,
+    main as apng_publish_main,
+    publish_apng,
+)
 
 restore = restore_atlas
+publish = publish_apng
 
-__all__ = ["AtlasRestoreError", "main", "restore", "restore_atlas"]
+__all__ = [
+    "AtlasRestoreError",
+    "main",
+    "restore",
+    "restore_atlas",
+    "ApngPublishError",
+    "ApngPublisher",
+    "FrameSpec",
+    "PublishError",
+    "PublishResult",
+    "apng_publish_main",
+    "publish",
+    "publish_apng",
+]
 
 if __name__ == "__main__":
     sys.exit(main())

@@ -2423,6 +2423,46 @@ def apng_acceptance_error():
 
 
 # ---------------------------------------------------------------------------
+# APNG publishing entry point (added for the cover-bearing animation flow).
+#
+# The full production implementation lives in ``apng_publish.py`` (same
+# directory).  It consumes separate static RGBA8 PNG uploads and atomically
+# writes a cover-bearing APNG; it does not use the acceptance reader.
+# ---------------------------------------------------------------------------
+
+def _apng_publish_module():
+    try:
+        import apng_publish as _apub
+    except ImportError:  # pragma: no cover - when png.py is loaded by path
+        import os as _os
+        import sys as _sys
+        _here = _os.path.dirname(_os.path.abspath(__file__))
+        if _here not in _sys.path:
+            _sys.path.insert(0, _here)
+        import apng_publish as _apub
+    return _apub
+
+
+def publish_apng(output_path, cover, frames=None, delays=None, loops=None,
+                 **kwargs):
+    """Publish cover + ordered static RGBA8 frames as an APNG.
+
+    Thin re-export of :func:`apng_publish.publish_apng`; see that module for
+    the streaming short-read input contract, exact fraction timing, atomic
+    replacement and structured corruption reporting.
+    """
+    if loops is not None:
+        kwargs.setdefault("loops", loops)
+    return _apng_publish_module().publish_apng(
+        output_path, cover, frames, delays, **kwargs)
+
+
+def apng_publish_error():
+    """Return the :class:`apng_publish.ApngPublishError` exception type."""
+    return _apng_publish_module().ApngPublishError
+
+
+# ---------------------------------------------------------------------------
 # Atlas restoration entry point (added for the packed-atlas recovery flow).
 #
 # The full streaming implementation lives in ``atlas_restore.py`` (same

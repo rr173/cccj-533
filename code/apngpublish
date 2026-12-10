@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""Command line entry for the PyPNG APNG publisher.
+
+Usage:
+    apngpublish OUT.apng COVER.png FRAME_1.png FRAME_2.png ... \
+        --delays 1/10,1/20 [--loops 0] [--json]
+
+Frames may also be supplied as repeated ``--spec PATH:DELAY`` options.
+"""
+
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from apng_publish import main  # noqa: E402
+
+if __name__ == "__main__":
+    raise SystemExit(main())
