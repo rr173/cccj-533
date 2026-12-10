@@ -2421,3 +2421,44 @@ def apng_acceptance_error():
     """Return the :class:`apng_accept.ApngAcceptanceError` exception type."""
     return _apng_accept_module().ApngAcceptanceError
 
+
+# ---------------------------------------------------------------------------
+# Atlas restoration entry point (added for the packed-atlas recovery flow).
+#
+# The full streaming implementation lives in ``atlas_restore.py`` (same
+# directory).  Imported lazily so ordinary ``import png`` behaviour is
+# unchanged.  Usage:
+#
+#     import png
+#     paths = png.restore_atlas(stream, entries, "/path/to/out")
+# ---------------------------------------------------------------------------
+
+def _atlas_restore_module():
+    try:
+        import atlas_restore as _ar
+    except ImportError:  # pragma: no cover - when png.py is loaded by path
+        import os as _os
+        import sys as _sys
+        _here = _os.path.dirname(_os.path.abspath(__file__))
+        if _here not in _sys.path:
+            _sys.path.insert(0, _here)
+        import atlas_restore as _ar
+    return _ar
+
+
+def restore_atlas(source, entries, target_dir, **kwargs):
+    """Restore manifest entries from a streaming RGBA16 atlas PNG.
+
+    Thin re-export of :func:`atlas_restore.restore_atlas`; see that module
+    for the full contract (streaming Adam7/CRC/zlib/scanline validation,
+    rotation undo, transparent padding, atomic publication and the 64 MiB
+    RSS budget).
+    """
+    return _atlas_restore_module().restore_atlas(
+        source, entries, target_dir, **kwargs)
+
+
+def atlas_restore_error():
+    """Return the :class:`atlas_restore.AtlasRestoreError` exception type."""
+    return _atlas_restore_module().AtlasRestoreError
+
